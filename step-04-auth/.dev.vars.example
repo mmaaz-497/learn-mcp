@@ -1,0 +1,10 @@
+# Copy this file to .dev.vars for local development. Never commit .dev.vars.
+
+# The local origin of `npm run dev`. Overrides the production URL in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+
+# A long random string that signs Better Auth's cookies and OAuth queries.
+# Generate your own, for example:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+# Production uses a different value, set with: npx wrangler secret put BETTER_AUTH_SECRET
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
