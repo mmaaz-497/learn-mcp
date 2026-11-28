@@ -1,0 +1,2 @@
+# Step 01 needs no secrets. Later steps add values here.
+# Copy this file to .dev.vars for local development and never commit .dev.vars.
