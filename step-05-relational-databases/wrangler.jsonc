@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Each step deploys as its own Worker, so earlier steps stay live for grading.
+  "name": "learn-mcp-step-05",
+  "main": "src/index.ts",
+  // The day this step was created. No nodejs_compat flag: Node.js
+  // compatibility is on by default for dates from 2026-08-04.
+  "compatibility_date": "2026-11-28",
+  "observability": { "enabled": true },
+  // D1 holds auth data only: users, sessions, companies, members, OAuth
+  // clients and tokens. Business data never goes here.
+  // Each step gets its OWN auth database. Better Auth stores the token-signing
+  // private key in the `jwks` table, encrypted with BETTER_AUTH_SECRET, so a
+  // step with a different secret cannot use another step's database: it would
+  // read the key and fail to decrypt it, and every sign-in would fail.
+  // Created with `npx wrangler d1 create learn-mcp-step-05-auth`. The database
+  // id is not a secret. Migrations in ./migrations are applied with
+  // `npx wrangler d1 migrations apply learn-mcp-step-05-auth` (add --remote).
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-05-auth",
+      "database_id": "657282aa-2d08-4e72-ab76-c187c6e5e840",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // The public URL of this Worker. Tokens are bound to `${BETTER_AUTH_URL}/mcp`.
+  // .dev.vars overrides it with http://localhost:8787 for local development.
+  // BETTER_AUTH_SECRET and DATABASE_URL (the Neon connection string) are
+  // secrets: `wrangler secret put` in production, .dev.vars locally, never
+  // in this file.
+  "vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-05.maaz-mcp.workers.dev" }
+}
