@@ -1,0 +1,99 @@
+{
+  "about": [
+    "The retrieval question set. Twelve questions, six per company: five the policies answer",
+    "and one they do not. Each answerable question names the ONE rule that should come back,",
+    "by document and line, which is the same citation the tool returns.",
+    "",
+    "Questions 1 and 2 are deliberately IDENTICAL for the two companies. The documents",
+    "disagree (10 percent against 25, 200,000 against 2,000,000), so the same words must",
+    "produce each company's own rule. A question set where both companies expect the same",
+    "answer would pass even if tenancy were broken.",
+    "",
+    "The questions are written the way a shopkeeper would ask, not the way the rule is",
+    "written: 'frozen goods' for 'kept cold or frozen', 'owe us' for 'credit limit'. That is",
+    "the point of searching by meaning, and a question set that reuses the document's own",
+    "words measures nothing.",
+    "",
+    "Run it with `npm run eval:retrieval` (the real model) or EMBEDDINGS=test (deterministic).",
+    "The thresholds for the real model live in src/search-queries.ts, beside the search they",
+    "apply to. Only the test embedder's thresholds are here, because they exist for CI alone:",
+    "its similarities are lexical, so a threshold tuned for bge-m3 means nothing to it.",
+    "",
+    "THE TEST EMBEDDER'S BASELINE IS LOW ON PURPOSE: 6 of 10 and 1 of 2, against 10 of 10",
+    "and 2 of 2 for the real model. It matches words, not meaning, so questions asked in the",
+    "user's own words are exactly what it is bad at. Those numbers are not a quality target;",
+    "they are a tripwire. If the splitting, the SQL, the tenant filter or the threshold logic",
+    "breaks, they drop, and CI says so without needing an account or the network.",
+    "",
+    "The test embedder measures its OWN pair of companies, dev-retail-test and",
+    "dev-wholesale-test, because a passage stores one vector from one model and the two",
+    "cannot share rows. CI loads them with EMBEDDINGS=test npm run embed."
+  ],
+  "model": "@cf/baai/bge-m3",
+  "testEmbedderThresholds": { "policy": 0.25, "product": 0.25 },
+  "baselines": {
+    "@cf/baai/bge-m3": { "foundInTopThree": 10, "abstentions": 2 },
+    "test": { "foundInTopThree": 6, "abstentions": 1 }
+  },
+  "companies": [
+    {
+      "orgId": "dev-retail",
+      "policies": "retailer",
+      "questions": [
+        {
+          "ask": "we sell frozen goods, can a customer bring those back?",
+          "expect": { "document": "returns", "line": 4 }
+        },
+        {
+          "ask": "how much can one shop owe us at any one time?",
+          "expect": { "document": "credit-terms", "line": 3 }
+        },
+        {
+          "ask": "the charge for the delivery van, do we ever knock that down?",
+          "expect": { "document": "discounts", "line": 6 }
+        },
+        {
+          "ask": "a buyer is ten days late paying, what happens to his account?",
+          "expect": { "document": "credit-terms", "line": 4 }
+        },
+        {
+          "ask": "the customer lost the paperwork that came with the goods, can we still take them back?",
+          "expect": { "document": "returns", "line": 6 }
+        },
+        { "ask": "what is the capital of France?", "expect": "abstain" }
+      ]
+    },
+    {
+      "orgId": "dev-wholesale",
+      "policies": "distributor",
+      "questions": [
+        {
+          "ask": "we sell frozen goods, can a customer bring those back?",
+          "expect": { "document": "returns", "line": 4 }
+        },
+        {
+          "ask": "how much can one shop owe us at any one time?",
+          "expect": { "document": "credit-terms", "line": 3 }
+        },
+        {
+          "ask": "someone is ordering six hundred pieces of one line, is there anything extra off?",
+          "expect": { "document": "discounts", "line": 5 }
+        },
+        {
+          "ask": "do we charge anything when a buyer pays late?",
+          "expect": { "document": "credit-terms", "line": 5 }
+        },
+        {
+          "ask": "this stock is close to its expiry date, is that our problem or the customer's?",
+          "expect": { "document": "returns", "line": 6 }
+        },
+        { "ask": "how do I reset the password on my email?", "expect": "abstain" }
+      ]
+    }
+  ],
+  "productCodes": [
+    { "ask": "LP-220", "expect": "Label Printer LP-220" },
+    { "ask": "PR-9", "expect": "Printer Ribbon PR-9" },
+    { "ask": "CD-410", "expect": "Cash Drawer CD-410" }
+  ]
+}
