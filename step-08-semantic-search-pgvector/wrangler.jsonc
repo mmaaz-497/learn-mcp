@@ -1,0 +1,94 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Each step deploys as its own Worker, so earlier steps stay live for grading.
+	"name": "learn-mcp-step-08",
+	"main": "src/index.ts",
+	// The day this step was created. No nodejs_compat flag: Node.js
+	// compatibility is on by default for dates from 2026-08-04.
+	"compatibility_date": "2026-11-29",
+	"observability": {
+		"enabled": true
+	},
+	// D1 holds auth data only: users, sessions, companies, members, OAuth
+	// clients and tokens. Business data never goes here.
+	// Each step gets its OWN auth database. Better Auth stores the token-signing
+	// private key in the `jwks` table, encrypted with BETTER_AUTH_SECRET, so a
+	// step with a different secret cannot use another step's database: it would
+	// read the key and fail to decrypt it, and every sign-in would fail.
+	// Created with `npx wrangler d1 create learn-mcp-step-08-auth`. The database
+	// id is not a secret. Migrations in ./migrations are applied with
+	// `npx wrangler d1 migrations apply learn-mcp-step-08-auth` (add --remote).
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-08-auth",
+			"database_id": "85f2f5d3-7a48-4b60-b49b-e04d70960d0b",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Hyperdrive pools Postgres connections in front of Neon, so each short
+	// Worker request reuses a warm connection instead of opening its own.
+	// Created with:
+	//   npx wrangler hyperdrive create learn-mcp-step-08 \
+	//     --connection-string="<CONNECTOR_URL_PROD from .dev.vars>" --caching-disabled
+	// Caching is OFF on purpose: a cached result does not know which company was
+	// set with app.tenant_id for the transaction that produced it, so a cache
+	// could hand one company another company's rows (book lesson 19.9).
+	//
+	// Step 07: one Hyperdrive config per tenant database. HYPERDRIVE reaches the
+	// shared database (most companies, separated by row-level security).
+	// HYPERDRIVE_ENTERPRISE reaches the dedicated database of the enterprise
+	// company (the stockroom_enterprise database in the same Neon branch):
+	//   npx wrangler hyperdrive create learn-mcp-step-08-enterprise \
+	//     --connection-string="<CONNECTOR_URL_ENTERPRISE_PROD from .dev.vars>" --caching-disabled
+	// The tenant router in src/db.ts only ever uses the bindings listed here.
+	// Check each id against `npx wrangler hyperdrive list` (name and database):
+	// a shared binding pointing at the enterprise database would silently put
+	// every shared company's rows in the enterprise company's database.
+	"hyperdrive": [
+		{
+			// learn-mcp-step-08 → neondb on the step-08 branch
+			"binding": "HYPERDRIVE",
+			"id": "e0ba25117b52436486ce42090ed3cc88"
+		},
+		{
+			// learn-mcp-step-08-enterprise → stockroom_enterprise on the step-08 branch
+			"binding": "HYPERDRIVE_ENTERPRISE",
+			"id": "a37357ae6edb4639a892cf4890460901"
+		}
+	],
+	// Workers KV caches each company's settings, which are read on many calls
+	// and changed rarely: exactly what KV is for (small, read-mostly, and fine
+	// to be a few seconds stale). The source of truth stays in Neon.
+	// Every key is built with tenantKey() and so starts with the company
+	// ("org:<orgId>:settings"), which is why one cache can serve all companies.
+	// Created with `npx wrangler kv namespace create learn-mcp-step-08-settings`.
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS",
+			"id": "5b16e0dc439c46abbaa4e0c9763d1256"
+		}
+	],
+	// Workers AI runs the embeddings model (@cf/baai/bge-m3) that turns a
+	// passage or a question into 1,024 numbers. The binding needs no id and no
+	// key: it is billed to this account, and the daily free allowance covers a
+	// bootcamp's worth of embedding. See src/embed.ts.
+	// There is no local Workers AI: `wrangler dev` and `npm run embed` call the
+	// real model and use the account's allowance, and Wrangler says so with a
+	// warning on every run. `remote: true` would silence that warning, but it
+	// also makes the test runner open a proxy session to Cloudflare before every
+	// test file, which slowed the suite down and made it fail once on a
+	// connection timeout. The tests never call the model (EMBEDDINGS=test gives
+	// them the deterministic embedder), so the warning is the cheaper of the two.
+	"ai": {
+		"binding": "AI"
+	},
+	// The public URL of this Worker. Tokens are bound to `${BETTER_AUTH_URL}/mcp`.
+	// .dev.vars overrides it with http://localhost:8787 for local development.
+	// BETTER_AUTH_SECRET and DATABASE_URL (the Neon connection string) are
+	// secrets: `wrangler secret put` in production, .dev.vars locally, never
+	// in this file.
+	"vars": {
+		"BETTER_AUTH_URL": "https://learn-mcp-step-08.maaz-mcp.workers.dev"
+	}
+}

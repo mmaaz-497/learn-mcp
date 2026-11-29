@@ -1,0 +1,114 @@
+# Step 08: the retrieval question set, on every change to the step.
+#
+# WHAT THIS GUARDS. Retrieval has no compiler. Reword a passage, change the
+# splitting, swap the model or nudge a threshold, and nothing fails: the search
+# still returns three passages and the model still writes a confident answer.
+# This job asks the same twelve questions every time and fails if either number
+# drops (see evals/retrieval.json and scripts/eval-retrieval.ts).
+#
+# WHY IT USES THE DETERMINISTIC EMBEDDER. Workers AI is a paid binding reached
+# over the network, so a CI job that called the real model would need a
+# Cloudflare token in the repository, cost allowance on every push, and would
+# fail when Cloudflare had a bad minute. The test embedder matches words rather
+# than meaning, so its scores are much lower, and its baseline (6 of 10, 1 of 2)
+# is a TRIPWIRE, not a quality target: it drops when the splitting, the SQL, the
+# tenant filter or the threshold logic breaks. The real number that goes in
+# NOTES.md comes from running `npm run eval:retrieval` by hand against bge-m3.
+#
+# WHAT IT NEEDS. One repository secret:
+#
+#   NEON_CI_DATABASE_URL   the OWNER connection string for a Neon branch this
+#                          job may write to. Use a branch of its own (branch
+#                          step-08 to step-08-ci in the Neon console), never the
+#                          branch a deployed server uses: the job runs the
+#                          migrations and loads its own companies' passages.
+#
+# Without the secret the job is skipped rather than failed, so a fork that has
+# not set it up does not show a red tick for a step it has not reached.
+
+name: step-08 retrieval
+
+on:
+  push:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+      - ".github/workflows/step-08-retrieval.yml"
+  pull_request:
+    paths:
+      - "step-08-semantic-search-pgvector/**"
+  workflow_dispatch:
+
+jobs:
+  retrieval:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: step-08-semantic-search-pgvector
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-08-semantic-search-pgvector/package-lock.json
+
+      - name: Check the database secret is set
+        id: secret
+        env:
+          NEON_CI_DATABASE_URL: ${{ secrets.NEON_CI_DATABASE_URL }}
+        run: |
+          if [ -z "$NEON_CI_DATABASE_URL" ]; then
+            echo "NEON_CI_DATABASE_URL is not set; skipping the retrieval job."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.secret.outputs.ready == 'true'
+        run: npm ci
+
+      # The scripts read their connection strings from .dev.vars, which is never
+      # committed. It is written here from the secret and lives only in the
+      # runner. BETTER_AUTH_SECRET is a throwaway: `wrangler types` reads it,
+      # and nothing in this job signs a token.
+      - name: Write .dev.vars from the secret
+        if: steps.secret.outputs.ready == 'true'
+        env:
+          NEON_CI_DATABASE_URL: ${{ secrets.NEON_CI_DATABASE_URL }}
+        run: |
+          {
+            echo "BETTER_AUTH_URL=http://localhost:8787"
+            echo "BETTER_AUTH_SECRET=ci-only-$(openssl rand -hex 16)"
+            echo "DATABASE_URL=$NEON_CI_DATABASE_URL"
+          } > .dev.vars
+
+      - name: Type-check
+        if: steps.secret.outputs.ready == 'true'
+        run: npm run typecheck
+
+      # create:databases makes the dedicated enterprise database, because
+      # `npm run migrate` deliberately has no way to migrate only one database.
+      - name: Prepare the CI database
+        if: steps.secret.outputs.ready == 'true'
+        run: |
+          npm run create:databases
+          npm run migrate
+          npm run create:role
+
+      # The question set's own companies, embedded with the deterministic
+      # embedder. A passage holds one vector from one model, so these ids are
+      # separate from the ones the real model's rows live under.
+      - name: Load the policies with the deterministic embedder
+        if: steps.secret.outputs.ready == 'true'
+        env:
+          EMBEDDINGS: test
+        run: |
+          npm run embed -- dev-retail-test --policies retailer
+          npm run embed -- dev-wholesale-test --policies distributor
+
+      - name: Measure retrieval
+        if: steps.secret.outputs.ready == 'true'
+        env:
+          EMBEDDINGS: test
+        run: npm run eval:retrieval
