@@ -1,0 +1,114 @@
+/*
+ * Shared look for every widget.
+ *
+ * Each colour reads the host's own CSS variable first (set by
+ * useHostStyleVariables from the MCP Apps host context), and falls back to our
+ * own value when a host sends none. So in Claude and ChatGPT the widget uses
+ * the chat's colours and fonts, and in a host that sends nothing it still
+ * looks right, in light and in dark.
+ */
+:root {
+  color-scheme: light dark;
+  --w-bg: var(--color-background-primary, #ffffff);
+  --w-bg-soft: var(--color-background-secondary, #f4f4f2);
+  --w-text: var(--color-text-primary, #1f1f1d);
+  --w-text-soft: var(--color-text-secondary, #5f5e5a);
+  --w-border: var(--color-border-primary, #dcdad4);
+  --w-accent: var(--color-text-info, #2f5fd0);
+  --w-bar: var(--color-background-info, #dbe6ff);
+  --w-danger: var(--color-text-danger, #b3261e);
+  --w-success: var(--color-text-success, #1e7a3c);
+  --w-radius: var(--border-radius-md, 8px);
+  --w-font: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+}
+
+/* The host marks its theme with data-theme; our fallbacks follow it. */
+:root[data-theme="dark"] {
+  --w-bg: var(--color-background-primary, #1f1f1d);
+  --w-bg-soft: var(--color-background-secondary, #2a2a27);
+  --w-text: var(--color-text-primary, #f2f1ec);
+  --w-text-soft: var(--color-text-secondary, #b4b2a9);
+  --w-border: var(--color-border-primary, #3d3d3a);
+  --w-accent: var(--color-text-info, #8fb0ff);
+  --w-bar: var(--color-background-info, #2c3d66);
+  --w-danger: var(--color-text-danger, #ff8a80);
+  --w-success: var(--color-text-success, #7fd49a);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 12px;
+  background: var(--w-bg);
+  color: var(--w-text);
+  font: 14px/1.45 var(--w-font);
+}
+
+h1 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.muted { color: var(--w-text-soft); font-size: 12px; }
+.error { color: var(--w-danger); }
+.success { color: var(--w-success); }
+
+button {
+  font: inherit;
+  color: var(--w-text);
+  background: var(--w-bg-soft);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.55; cursor: default; }
+button.primary { background: var(--w-accent); border-color: var(--w-accent); color: var(--w-bg); }
+
+input, select {
+  font: inherit;
+  color: var(--w-text);
+  background: var(--w-bg);
+  border: 1px solid var(--w-border);
+  border-radius: var(--w-radius);
+  padding: 6px 8px;
+  width: 100%;
+}
+
+/* Tables: a wide table scrolls sideways inside the widget, not the chat. */
+.scroll { overflow-x: auto; margin: 0 0 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--w-border); white-space: nowrap; }
+th { font-weight: 600; color: var(--w-text-soft); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+
+/* Bar chart: label, bar, value on one row; the bar takes the spare width. */
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bars li {
+  display: grid;
+  grid-template-columns: minmax(70px, 30%) 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.bars .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bars .track { height: 14px; background: var(--w-bg-soft); border-radius: 4px; overflow: hidden; }
+.bars .bar { display: block; height: 100%; background: var(--w-accent); border-radius: 4px; }
+.bars .value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Order form. */
+.form { display: grid; gap: 10px; }
+.form label { display: grid; gap: 4px; font-size: 13px; color: var(--w-text-soft); }
+fieldset { border: 1px solid var(--w-border); border-radius: var(--w-radius); margin: 0; padding: 8px 10px 10px; display: grid; gap: 6px; }
+legend { font-size: 13px; color: var(--w-text-soft); padding: 0 4px; }
+.line { display: grid; grid-template-columns: 1fr 80px auto; gap: 6px; }
+.actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Visible focus for keyboard users, inside the chat's iframe too. */
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--w-accent);
+  outline-offset: 1px;
+}
