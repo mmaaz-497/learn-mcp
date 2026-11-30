@@ -233,8 +233,11 @@ string by host, not just the ones you meant to change.
 configs per account**, and steps 06 to 10 had used 9. The enterprise config
 failed with "This account has reached its limit… (10)". Step 06's config was
 deleted to make room, so **step 06's deployed Worker can no longer reach its
-database**. The account is at 10 / 10 again, and step 12 needs two more:
-either step 07's pair goes, or the account moves to Workers Paid.
+database**. Step 12 needs two more, so step 07's pair was deleted as well
+once step 11 was done: the account is at **8 / 10** (steps 08 to 11), and
+**step 07's deployed Worker can no longer reach its databases either**. Their
+code and Neon data are untouched; a new Hyperdrive config would bring either
+step back.
 
 ## Production, loaded
 
