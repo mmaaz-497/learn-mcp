@@ -1,0 +1,50 @@
+{
+  "name": "learn-mcp-step-12",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:widgets": "node scripts/build-widgets.ts",
+    "dev": "npm run build:widgets && wrangler dev",
+    "deploy": "npm run build:widgets && wrangler deploy",
+    "typecheck": "wrangler types && tsc && tsc -p widgets",
+    "test": "npm run build:widgets && vitest run",
+    "create:databases": "node scripts/create-databases.ts",
+    "create:role": "node scripts/create-connector-role.ts",
+    "migrate": "node scripts/migrate.ts",
+    "migrate:prod": "node scripts/migrate.ts prod",
+    "seed:company": "node scripts/seed-company.ts",
+    "offboard:company": "node scripts/offboard-company.ts",
+    "embed": "node scripts/embed.ts",
+    "eval:retrieval": "node scripts/eval-retrieval.ts",
+    "rename:demo": "node scripts/rename-enterprise-customers.ts",
+    "inspector": "mcp-inspector",
+    "check:rls": "node scripts/check-rls.ts"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.28",
+    "@better-auth/mcp": "1.7.28",
+    "@better-auth/oauth-provider": "1.7.28",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.28",
+    "postgres": "4.1.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.0",
+    "@modelcontextprotocol/inspector": "2.17.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.3.8",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "4.1.12",
+    "wrangler": "4.169.0"
+  }
+}
