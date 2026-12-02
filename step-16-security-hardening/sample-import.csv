@@ -1,0 +1,17 @@
+order_ref,order_date,customer,product,quantity
+HIST-2026-001,2026-03-04,Karachi Foods,Label Printer LP-220,2
+HIST-2026-001,2026-03-04,Karachi Foods,Printer Ribbon PR-9,10
+HIST-2026-002,2026-03-11,Lahore Traders,Handheld Scanner HS-2,3
+HIST-2026-003,2026-03-18,Multan Mills,Thermal Receipt Rolls 80mm,40
+HIST-2026-003,2026-03-18,Multan Mills,Barcode Labels 50x25,25
+HIST-2026-004,2026-04-02,Quetta Wholesale,Cash Drawer CD-410,1
+HIST-2026-005,2026-04-09,Sukkur Supplies,USB Cable 2m,12
+HIST-2026-006,2026-04-16,Faisalabad Mart,Scanner Stand SS-1,4
+HIST-2026-BAD1,2026-04-20,Karachi Foods,Laser Printer XL-900,1
+HIST-2026-BAD2,2026-13-45,Lahore Traders,USB Cable 2m,5
+HIST-2026-BAD3,2026-04-22,Peshawar Imports,Printer Ribbon PR-9,2
+HIST-2026-BAD4,2026-04-23,Multan Mills,Barcode Labels 50x25,many
+HIST-2026-BAD5,2026-04-24,Quetta Wholesale,USB Cable 2m,3
+HIST-2026-BAD5,2026-04-25,Quetta Wholesale,Scanner Stand SS-1,1
+HIST-2026-BAD6,2026-04-26,Sukkur Supplies,USB Cable 2m,2
+HIST-2026-BAD6,2026-04-26,Sukkur Supplies,USB Cable 2m,3

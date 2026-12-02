@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "What each product is FOR, in the words a shopkeeper would use.",
+    "These are written to be searched by meaning, so they deliberately avoid the",
+    "obvious keyword: 'Label Printer' is described as printing price tickets and",
+    "shelf tags, so 'something to put prices on the shelves' finds it even though",
+    "it shares not one word with the product's name.",
+    "Loaded by `npm run embed -- <org-id> --products`, matched on the product name."
+  ],
+  "descriptions": {
+    "Label Printer LP-220": "Prints self-adhesive price tickets and shelf-edge tags at the counter, up to 220 a minute, so stock can be priced as it arrives instead of being written on by hand.",
+    "Handheld Scanner HS-2": "A cordless reader that picks a barcode off a carton or a printed sheet from half a metre away, meant for counting stock along the aisles away from the till.",
+    "Cash Drawer CD-410": "A lockable steel till with five note sections and a coin tray, which springs open when a sale is completed so notes and change are never left loose on the counter.",
+    "Barcode Labels 50x25": "Blank self-adhesive labels in rolls of a thousand, for pricing goods that arrive from a supplier with no code on them.",
+    "Thermal Receipt Rolls 80mm": "Paper rolls for the counter printer. No ink or ribbon is used at all: the heat of the print head darkens the paper, so there is nothing to replace but the roll.",
+    "Printer Ribbon PR-9": "The inked ribbon a dot-matrix invoice printer needs for carbon-copy paperwork; one ribbon lasts about four thousand printed pages.",
+    "Scanner Stand SS-1": "Holds a handheld reader upright and angled at the counter so goods can be passed over it with both hands free, for a busy till.",
+    "USB Cable 2m": "A two-metre lead for joining a counter device to the till computer when the cable in the box is too short to reach."
+  }
+}
