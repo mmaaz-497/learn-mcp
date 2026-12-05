@@ -111,6 +111,7 @@ its own D1, so step 16's accounts do not exist here), each in its own company.
 
 | File | What it shows |
 | --- | --- |
+| `ci.png` | GitHub Actions, `step-17-tests.yml` on push of `a467c10`: 11 test files, 44 tests passed in 1 m 25 s |
 | `claude.png` | Claude calling `list_orders` on Stockroom step 17, with the orders table widget |
 | `chatgpt.png` | ChatGPT calling the same tool, with the same widget |
 | `trace-*.png` | the custom spans in the dashboard's trace view (see "Traces in the dashboard") |
@@ -164,6 +165,10 @@ Results:
 - `npm run test:ci` (what CI runs: every Workers-runtime suite) passed in **one
   clean run: 11 files, 44 tests**, in about 5 minutes on this network. Step 16
   never had a clean full run.
+- **CI on GitHub (commit `a467c10`): green, 11 files and 44 tests in
+  1 m 25 s**, the cross-tenant suite included. GitHub's runners reach Neon much
+  faster than this network, so the flakiness seen locally in step 16 did not
+  appear.
 - The Node `database` project (planted bugs, RLS matrix) is not in CI, because
   it needs the owner role; it is unchanged from step 16.
 
@@ -177,7 +182,7 @@ Results:
       screenshots saved
 - [ ] One trace from a call made in Claude or ChatGPT, and the Metrics tab
 - [x] Add the two `NEON_CI_*` repository secrets
-- [ ] Push, and screenshot the green CI run
+- [x] Push, and screenshot the green CI run (`ci.png`)
 - [x] Save `claude.png` and `chatgpt.png` in this folder
 - [ ] Review, commit and push in GitHub Desktop, tag `step-17-done`, and update
       the submission form with this step and its live URL
