@@ -1,0 +1,83 @@
+# Step 17: the server's tests on every push.
+#
+# WHAT RUNS. The type-check, then every test that runs inside the Workers
+# runtime: the tools called over MCP, the cross-tenant suite (step 07 on), the
+# security tests (step 16) and the observability tests (step 17). A
+# cross-tenant leak fails the step outright, so this suite runs on EVERY push,
+# not only on pushes that touch step 17.
+#
+# WHAT IT NEEDS. Two repository secrets (Settings > Secrets and variables >
+# Actions), both CONNECTOR-role connection strings for the Neon `dev` branch,
+# the branch the tests already use locally. Copy them from .dev.vars:
+#
+#   NEON_CI_HYPERDRIVE              = WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+#   NEON_CI_HYPERDRIVE_ENTERPRISE   = WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE
+#
+# Never the production branch's strings, and never the OWNER role: the tests
+# write their own companies' rows, and the connector role has no BYPASSRLS, so
+# CI exercises row-level security exactly as production does.
+#
+# NOT HERE. The Node "database" project (planted bugs, the RLS matrix) needs the
+# OWNER role, and the eval (npm run evals) needs an OpenAI API key and costs
+# money; both are run by hand before a release (see OBSERVABILITY.md).
+#
+# Without the secrets the tests are skipped rather than failed, so a fork that
+# has not set them up does not show a red tick.
+
+name: step-17 tests
+
+on:
+  push:
+  pull_request:
+    paths:
+      - "step-17-testing-and-observability/**"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+
+      - run: npm ci
+
+      # wrangler types builds the Env type from wrangler.jsonc and the NAMES in
+      # .dev.vars, so the committed example (placeholders only) stands in for
+      # it. Needs no Cloudflare login.
+      - name: Type-check
+        run: |
+          cp .dev.vars.example .dev.vars
+          npm run typecheck
+          rm .dev.vars
+
+      - name: Check the database secrets are set
+        id: secrets
+        env:
+          NEON_CI_HYPERDRIVE: ${{ secrets.NEON_CI_HYPERDRIVE }}
+          NEON_CI_HYPERDRIVE_ENTERPRISE: ${{ secrets.NEON_CI_HYPERDRIVE_ENTERPRISE }}
+        run: |
+          if [ -z "$NEON_CI_HYPERDRIVE" ] || [ -z "$NEON_CI_HYPERDRIVE_ENTERPRISE" ]; then
+            echo "The NEON_CI_* secrets are not set; skipping the tests."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # vitest.config.ts reads these two names from the environment first, then
+      # from .dev.vars, so no .dev.vars is written here.
+      - name: Tests in the Workers runtime (MCP, cross-tenant, security, observability)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.NEON_CI_HYPERDRIVE }}
+          WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE: ${{ secrets.NEON_CI_HYPERDRIVE_ENTERPRISE }}
+        run: npm run test:ci
