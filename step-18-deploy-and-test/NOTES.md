@@ -138,8 +138,9 @@ credentials as secrets (`STAGING_EVAL_USER_*`, `PROD_EVAL_USER_*`).
 
 - [x] Neon branches, Hyperdrive, secrets, deploy (staging and production)
 - [x] GitHub: secrets, `staging` and `production` environments (me as required reviewer), green run on `b452895`
-- [ ] Save the green run as `ci.png`
 - [x] Practice rollback, logged in RELEASE.md
-- [ ] Cross-client test plan in claude.ai, Claude Desktop and ChatGPT; `claude.png`, `chatgpt.png`
-- [ ] Project defence video (milestone step) and its link here
+- [x] Cross-client tests in Claude and ChatGPT on production (sections 1 and 2 of TEST-PLAN.md, checked in `sales.audit_log`); `claude.png`, `chatgpt.png` and three more saved
+- [ ] Save the green run as `ci.png`
+- [ ] Claude Desktop pass, and test 5.1 on screen (ChatGPT listing orders after Claude's order); the database already shows each company holds only its own order
+- [ ] **Project defence video: not recorded.** Step 18 is a milestone, and the defence is pass or fail (SUBMITTING.md section 10), so this step does not pass until it is recorded and linked here
 - [ ] Commit, tag `step-18-done`, push, update the form
