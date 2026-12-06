@@ -55,6 +55,7 @@ known follow-up.
 | | all four checked with `wrangler hyperdrive list`: right host, right database, connector role, caching disabled | |
 | Secrets | `BETTER_AUTH_SECRET`, `CONFIRM_SECRET`: new random values | the same two names, **different** new random values |
 | Eval company (seeded, 244 orders) | `gc1dogFzYvM91HKBo9v6nUr1GI7tI3Vh` | `2XVAqPcoYQatBtwwikuoUUtlIcl2ZOEb` |
+| Client companies (seeded, 244 orders each) | — | `b5S7z6osRIl8bSsrGFKMqt3TLnC48KIp` (signed up 07:38) and `AZeilKPGvMXequB0YZ0w3YoslPd77dIB` (07:39), one per client, 2026-12-06 |
 
 Freed to stay on the Free plan (2026-12-05, with my yes): D1 of steps 10 and 11,
 Hyperdrive pairs of steps 13 and 14. Those steps are no longer live.
@@ -81,7 +82,41 @@ test companies, which is what staging is for.
 | Smoke over OAuth + MCP | deployed staging | ✅ 4 / 4 tools |
 | Smoke over OAuth + MCP | deployed production | ✅ 4 / 4 tools |
 | Practice rollback | production | ✅ 18 s, smoke 4 / 4 after (logged in RELEASE.md) |
+| **CI release run** (commit `b452895`) | GitHub Actions | ✅ test → deploy-staging → verify-staging → **approved** → deploy-production, all green. Live after it: staging `2716c969`, production `a5b426e1`, both with message "CI b452895" |
 | Evals | — | ⏸ no OpenAI credit (as in step 17); the CI job says "skipped" instead of passing silently |
+
+## In the clients (production, 2026-12-06)
+
+Each client signed up a new user (step 18 has its own D1), each in its own
+company, both seeded with 244 demo orders. Checked against `sales.audit_log`
+in production, not only on screen:
+
+| Client | Company | Tools seen in `sales.audit_log` |
+| --- | --- | --- |
+| Claude | `b5S7z6os…` | `list_orders` (orders table widget), `get_company_settings`, `get_sales_summary` (sales chart widget), `list_customers`, `find_products` ×2, `create_order` → ORD-20261206-1392, `view_draft`; all `ok` |
+| ChatGPT | `AZeilKPG…` | `list_orders`, `get_sales_summary`, `list_customers`, `open_order_form`, `add_to_draft`, `create_order`, `clear_draft` → **`confirm_asked`** |
+
+Claude's second draft test (08:10 to 08:14): `add_to_draft`, then
+`clear_draft` four times: `confirm_asked`, one `error`, `confirm_asked`
+twice more, and `ok` only after the user said yes. The draft was never
+cleared without a confirmation. The one `error` is a confirmation call the
+server refused; the log line carries no reason (by design: no arguments or
+messages in logs), and the user simply asked again.
+
+Each company holds exactly **one** order dated 2026-12-06: its own. Claude's
+order is in Claude's company only, and ChatGPT's in ChatGPT's only.
+Details per prompt are in [TEST-PLAN.md](TEST-PLAN.md).
+
+## Screenshots
+
+| File | What it shows |
+| --- | --- |
+| `claude.png` | Claude calling `list_orders` on Stockroom step 18 (production), with the orders table widget |
+| `claude-sales-chart.png` | Claude, `get_sales_summary` with the sales chart widget |
+| `chatgpt.png` | ChatGPT calling `list_orders` on the same production server, same widget |
+| `chatgpt-order-form.png` | ChatGPT, the order form widget after saving ORD-20261206-8127 |
+| `chatgpt-clear-draft-confirm.png` | ChatGPT asking for confirmation before `clear_draft` |
+| `ci.png` | _to add_: the green `step-18 release` run on `b452895` |
 
 ## Findings
 
@@ -102,7 +137,8 @@ credentials as secrets (`STAGING_EVAL_USER_*`, `PROD_EVAL_USER_*`).
 ## Still to do
 
 - [x] Neon branches, Hyperdrive, secrets, deploy (staging and production)
-- [ ] GitHub: secrets (see the workflow header) and the `staging` and `production` environments, with me as required reviewer on `production`; then a green run, screenshot `ci.png`
+- [x] GitHub: secrets, `staging` and `production` environments (me as required reviewer), green run on `b452895`
+- [ ] Save the green run as `ci.png`
 - [x] Practice rollback, logged in RELEASE.md
 - [ ] Cross-client test plan in claude.ai, Claude Desktop and ChatGPT; `claude.png`, `chatgpt.png`
 - [ ] Project defence video (milestone step) and its link here

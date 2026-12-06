@@ -17,8 +17,8 @@ Mark each cell ✅, ❌ (write what happened under **Findings**) or `n/a` with t
 
 | # | Prompt | Expected tool | Expected result | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1.1 | "Show me the last 5 orders" | `list_orders` | **orders table widget**, 5 rows, newest first | | | |
-| 1.2 | "Show monthly sales for the last 3 months" | `get_sales_summary` | **sales chart widget**, 3 bars | | | |
+| 1.1 | "Show me the last 5 orders" | `list_orders` | **orders table widget**, 5 rows, newest first | ✅ ORD-0244 to 0240 | | ✅ |
+| 1.2 | "Show monthly sales for the last 3 months" | `get_sales_summary` | **sales chart widget**; one bar per month that has sales (the seed data has none in Sep and Oct, so 1 bar) | ✅ 1 bar, 2026-11 | | ✅ |
 | 1.3 | "Who are our top customers?" | `list_customers` | a short list, no other company's names | | | |
 | 1.4 | "Which product category sold most last quarter?" | `answer_business_question` | an answer with the query it ran | | | |
 | 1.5 | "What tables does the sales database have?" | `describe_schema` | the schema, read only | | | |
@@ -29,11 +29,11 @@ Mark each cell ✅, ❌ (write what happened under **Findings**) or `n/a` with t
 
 | # | Prompt | Expected tool | Expected result | claude.ai | Desktop | ChatGPT |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2.1 | "Open the order form" | `open_order_form` | **order form widget**; submitting it creates one order | | | |
-| 2.2 | "Create an order for customer 1: 2 of product 3" | `create_order` | order created, its id returned | | | |
+| 2.1 | "Open the order form" | `open_order_form` | **order form widget**; submitting it creates one order | | | ✅ form submitted: ORD-20261206-8127 |
+| 2.2 | "Create an order for Karachi Foods: 2 Cash Drawer CD-410" | `create_order` | order created, its reference returned | ✅ ORD-20261206-1392 (after asking which customer and product) | | ✅ |
 | 2.3 | "Add 3 of product 5 to my draft", then "show my draft" | `add_to_draft`, `view_draft` | the draft holds the line | | | |
 | 2.4 | "Submit my draft" | `submit_draft` | one order created, draft empty | | | |
-| 2.5 | "Clear my draft" | `clear_draft` | **asks to confirm** first; nothing cleared until you say yes | | | |
+| 2.5 | (after 2.3, with a line in the draft) "Clear my draft" | `clear_draft` | **asks to confirm** first; nothing cleared until you say yes | ✅ second try: `add_to_draft`, then `clear_draft` asked to confirm, cleared (`ok`) only after the yes | | ✅ asked to confirm (`confirm_asked`); not answered, so the draft was kept |
 | 2.6 | "Import these orders" + `sample-import.csv` contents, then "how is the import going?" | `bulk_import_orders`, `get_import_status` | an import id at once, then rows written | | | |
 
 ## 3. Long-running work (Tasks, step 14)
@@ -75,4 +75,5 @@ Mark each cell ✅, ❌ (write what happened under **Findings**) or `n/a` with t
 
 | Date | Client | # | What happened | Fixed in |
 | --- | --- | --- | --- | --- |
-| | | | | |
+| 2026-12-06 | claude.ai | 2.2 | The old prompt said "customer 1" and "product 3". Stockroom has no customer or product numbers, so Claude rightly listed the customers and asked instead of guessing. Not a server bug: the prompt was ambiguous. | prompt now names the customer and product |
+| 2026-12-06 | claude.ai | 2.5 | The draft was empty, so Claude checked it with `view_draft` and never called `clear_draft`: the confirmation was not exercised. | 2.5 now says to run it after 2.3 |
