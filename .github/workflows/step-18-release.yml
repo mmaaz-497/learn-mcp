@@ -1,0 +1,212 @@
+# Step 18: test, then staging, then production after a person approves.
+#
+#   every push ──► test ──► (main only) deploy-staging ──► verify-staging ──► [approval] ──► deploy-production
+#
+# test               type-check, the environment-config test, and every
+#                    Workers-runtime suite (cross-tenant included) on the
+#                    Neon `dev` branch. Runs on EVERY push.
+# deploy-staging     on a push to main: D1 migrations, then deploy
+#                    learn-mcp-step-18-staging.
+# verify-staging     the release gate, all against staging: the cross-tenant
+#                    suite on staging's Neon branch, a smoke test over MCP on the
+#                    deployed staging Worker, and the step 17 evals (when an
+#                    OpenAI key is set). Any failure stops the release here.
+# deploy-production  waits for a reviewer to approve the `production`
+#                    environment (Settings > Environments > production >
+#                    Required reviewers), then deploys learn-mcp-step-18,
+#                    smoke-tests it, and ROLLS BACK by itself if the smoke fails.
+#
+# SECRETS (Settings > Secrets and variables > Actions). Never production
+# owner strings, and nothing here is ever printed.
+#   NEON_CI_HYPERDRIVE, NEON_CI_HYPERDRIVE_ENTERPRISE        (from step 17) dev branch, connector role
+#   NEON_STAGING_HYPERDRIVE, NEON_STAGING_HYPERDRIVE_ENTERPRISE  staging branch, connector role
+#                                                            (CONNECTOR_URL_STAGING / _ENTERPRISE_STAGING in .dev.vars)
+#   CLOUDFLARE_API_TOKEN   a token with "Edit Cloudflare Workers" + D1 edit, for this account only
+#   CLOUDFLARE_ACCOUNT_ID  the account id (not secret, but kept with the token)
+#   OPENAI_API_KEY         optional: without it the eval gate is skipped, and says so
+#   STAGING_EVAL_USER_EMAIL / _PASSWORD, PROD_EVAL_USER_EMAIL / _PASSWORD
+#                          REQUIRED for the smoke test: the eval user whose company
+#                          was seeded on that environment (EVAL_USER_* in .dev.vars;
+#                          each environment has its own D1, so its own copy of the
+#                          user). Without them a run signs up a fresh user with an
+#                          EMPTY company, list_orders answers "No orders match"
+#                          as an error, and the smoke fails.
+#
+# Neon migrations are NOT run here: that needs the owner role, which stays off
+# CI. Run `npm run migrate:staging` / `migrate:prod` by hand first (RELEASE.md).
+
+name: step-18 release
+
+on:
+  push:
+  pull_request:
+    paths:
+      - "step-18-deploy-and-test/**"
+  workflow_dispatch:
+
+# One release at a time; a newer push to main waits instead of racing it.
+concurrency:
+  group: step-18-release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: step-18-deploy-and-test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+
+      - name: Type-check
+        run: |
+          cp .dev.vars.example .dev.vars
+          npm run typecheck
+          rm .dev.vars
+
+      # Staging and production share no data home; needs no secrets.
+      - name: Environment config
+        run: npm run test:release
+
+      - name: Check the database secrets are set
+        id: secrets
+        env:
+          A: ${{ secrets.NEON_CI_HYPERDRIVE }}
+          B: ${{ secrets.NEON_CI_HYPERDRIVE_ENTERPRISE }}
+        run: |
+          if [ -z "$A" ] || [ -z "$B" ]; then echo "NEON_CI_* not set; skipping the database tests."; echo "ready=false" >> "$GITHUB_OUTPUT"; else echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Tests in the Workers runtime (MCP, cross-tenant, security, observability)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.NEON_CI_HYPERDRIVE }}
+          WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE: ${{ secrets.NEON_CI_HYPERDRIVE_ENTERPRISE }}
+        run: npm run test:ci
+
+  deploy-staging:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: https://learn-mcp-step-18-staging.maaz-mcp.workers.dev/mcp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: D1 migrations (auth tables)
+        run: npm run d1:migrate:staging
+      - name: Deploy staging
+        run: npm run deploy:staging -- --message "CI ${GITHUB_SHA::7}"
+
+  verify-staging:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+
+      # The checklist's gate: the cross-tenant suite on STAGING's database,
+      # before production can be approved. No `if`: without the secrets the
+      # release must stop, not slip through.
+      - name: Cross-tenant suite against the staging branch
+        env:
+          WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.NEON_STAGING_HYPERDRIVE }}
+          WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_ENTERPRISE: ${{ secrets.NEON_STAGING_HYPERDRIVE_ENTERPRISE }}
+        run: |
+          if [ -z "$WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE" ]; then echo "::error::NEON_STAGING_* secrets are not set"; exit 1; fi
+          npm run build:widgets
+          npx vitest run --project worker tests/tenancy
+
+      # Signs in over OAuth like a client and calls four read-only tools on the
+      # deployed staging Worker, as the seeded eval user. Free.
+      - name: Smoke test on deployed staging
+        env:
+          EVAL_SERVER_URL: https://learn-mcp-step-18-staging.maaz-mcp.workers.dev
+          EVAL_USER_EMAIL: ${{ secrets.STAGING_EVAL_USER_EMAIL }}
+          EVAL_USER_PASSWORD: ${{ secrets.STAGING_EVAL_USER_PASSWORD }}
+        run: |
+          touch .dev.vars
+          npm run smoke
+
+      - name: Evals against staging (release gate, 90% pass rate)
+        env:
+          EVAL_SERVER_URL: https://learn-mcp-step-18-staging.maaz-mcp.workers.dev
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          EVAL_USER_EMAIL: ${{ secrets.STAGING_EVAL_USER_EMAIL }}
+          EVAL_USER_PASSWORD: ${{ secrets.STAGING_EVAL_USER_PASSWORD }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::warning::OPENAI_API_KEY is not set: the eval gate was SKIPPED for this release."
+            exit 0
+          fi
+          touch .dev.vars
+          npm run evals
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: step-18-deploy-and-test/evals/results
+          if-no-files-found: ignore
+
+  deploy-production:
+    needs: verify-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The manual approval: GitHub pauses here until a required reviewer approves.
+    environment:
+      name: production
+      url: https://learn-mcp-step-18.maaz-mcp.workers.dev/mcp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-18-deploy-and-test/package-lock.json
+      - run: npm ci
+      - name: D1 migrations (auth tables)
+        run: npm run d1:migrate:production
+      - name: Deploy production
+        run: npm run deploy:production -- --message "CI ${GITHUB_SHA::7}"
+      - name: Smoke test on production
+        id: smoke
+        env:
+          EVAL_SERVER_URL: https://learn-mcp-step-18.maaz-mcp.workers.dev
+          # The production eval user, so a release does not sign up a new user
+          # in production each time.
+          EVAL_USER_EMAIL: ${{ secrets.PROD_EVAL_USER_EMAIL }}
+          EVAL_USER_PASSWORD: ${{ secrets.PROD_EVAL_USER_PASSWORD }}
+        run: |
+          touch .dev.vars
+          npm run smoke
+      # One step back to the version that was live before this deploy.
+      - name: Roll back if the smoke test failed
+        if: failure() && steps.smoke.outcome == 'failure'
+        run: npx wrangler rollback --env production --message "CI smoke failed on ${GITHUB_SHA::7}" --yes

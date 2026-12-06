@@ -1,0 +1,179 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Step 18: THREE environments in one file.
+	//
+	//   (top level)    dev: `npm run dev` and the tests, on this machine only.
+	//   env.staging    learn-mcp-step-18-staging: every merge to main lands here first.
+	//   env.production learn-mcp-step-18: what Stockroom's customers connect to.
+	//
+	// Bindings (D1, KV, Hyperdrive, queues, workflows, Durable Objects, AI, rate
+	// limits) and vars are NOT inherited by an environment, so each one lists its
+	// own. That is the point: staging and production never share a database, a
+	// cache, a queue or a secret, so a test company created in staging can never
+	// appear in production. tests/release/environments.test.ts checks it.
+	//
+	// The top level uses "local-dev-only" ids on purpose: they work in `wrangler
+	// dev` and the tests (Miniflare simulates every binding), but a bare
+	// `wrangler deploy` with no --env fails, so nobody can deploy a third,
+	// half-configured Worker by forgetting the flag. Deploy with
+	// `npm run deploy:staging` or `npm run deploy:production`.
+	"name": "learn-mcp-step-18-dev",
+	"main": "src/index.ts",
+	// The day this step was created (2026-12-05) would be the rule, but the
+	// workerd binary pinned with wrangler 4.169.0 supports dates only up to
+	// 2026-12-04, and the tests refuse to start with a newer one. So: the
+	// newest date this toolchain knows. No nodejs_compat flag: Node.js
+	// compatibility is on by default for dates from 2026-08-04.
+	"compatibility_date": "2026-12-04",
+	// Step 17: Workers Logs and traces. observability IS inherited, so both
+	// environments get it. Every request sampled: right for a bootcamp's traffic.
+	"observability": {
+		"enabled": true,
+		"logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true },
+		"traces": { "enabled": true, "head_sampling_rate": 1 }
+	},
+	// Durable Object migrations are top-level only and apply to every
+	// environment. Never edit or remove a deployed tag; add a new one.
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["UserState"]
+		}
+	],
+
+	// ---------------------------------------------------------------------------
+	// dev (local only). See the comments under env.production for what each
+	// binding is for; they are the same as in step 17.
+	// ---------------------------------------------------------------------------
+	"d1_databases": [
+		{ "binding": "DB", "database_name": "learn-mcp-step-18-dev-auth", "database_id": "local-dev-only", "migrations_dir": "migrations" }
+	],
+	// Locally Hyperdrive is replaced by the WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_*
+	// values in .dev.vars (the Neon `dev` branch, connector role).
+	"hyperdrive": [
+		{ "binding": "HYPERDRIVE", "id": "local-dev-only" },
+		{ "binding": "HYPERDRIVE_ENTERPRISE", "id": "local-dev-only-enterprise" }
+	],
+	"kv_namespaces": [{ "binding": "SETTINGS", "id": "local-dev-only" }],
+	"durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+	"queues": {
+		"producers": [
+			{ "binding": "ORDER_IMPORTS", "queue": "order-imports-step-18-dev" },
+			{ "binding": "EVENTS", "queue": "events-step-18-dev" }
+		],
+		"consumers": [
+			{ "queue": "order-imports-step-18-dev", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 10, "dead_letter_queue": "order-imports-step-18-dev-dlq" },
+			{ "queue": "order-imports-step-18-dev-dlq", "max_batch_size": 10, "max_retries": 0 },
+			{ "queue": "events-step-18-dev", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 4, "dead_letter_queue": "events-step-18-dev-dlq" },
+			{ "queue": "events-step-18-dev-dlq", "max_batch_size": 10, "max_retries": 0 }
+		]
+	},
+	"workflows": [{ "name": "learn-mcp-step-18-dev-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+	"ai": { "binding": "AI" },
+	"ratelimits": [
+		{ "name": "MCP_RATE_LIMIT", "namespace_id": "1891", "simple": { "limit": 120, "period": 60 } },
+		{ "name": "AUTH_RATE_LIMIT", "namespace_id": "1892", "simple": { "limit": 20, "period": 60 } }
+	],
+	"vars": { "BETTER_AUTH_URL": "http://localhost:8787" },
+
+	"env": {
+		// -------------------------------------------------------------------------
+		// STAGING. Same code, its own everything. Its Neon branch, step-18-staging,
+		// was made from the `dev` branch, NOT from production, so no real
+		// customer's rows are ever copied into it. CI deploys here on every merge
+		// to main, then runs the cross-tenant suite, a smoke test and the evals
+		// against it before production can be approved.
+		// -------------------------------------------------------------------------
+		"staging": {
+			"name": "learn-mcp-step-18-staging",
+			"d1_databases": [
+				{ "binding": "DB", "database_name": "learn-mcp-step-18-staging-auth", "database_id": "48362428-2e87-4d83-a953-49bded1e108e", "migrations_dir": "migrations" }
+			],
+			"hyperdrive": [
+				// learn-mcp-step-18-staging → neondb on step-18-staging, connector role, caching off
+				{ "binding": "HYPERDRIVE", "id": "58176e9844ea42a995c8e2bcfbe2ec23" },
+				// learn-mcp-step-18-staging-enterprise → stockroom_enterprise on step-18-staging
+				{ "binding": "HYPERDRIVE_ENTERPRISE", "id": "530cb58cf0d54501a40f0c2055073be5" }
+			],
+			"kv_namespaces": [{ "binding": "SETTINGS", "id": "ef7af0e227dd40d398b7be8f1aabd374" }],
+			"durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+			"queues": {
+				"producers": [
+					{ "binding": "ORDER_IMPORTS", "queue": "order-imports-step-18-staging" },
+					{ "binding": "EVENTS", "queue": "events-step-18-staging" }
+				],
+				"consumers": [
+					{ "queue": "order-imports-step-18-staging", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 10, "dead_letter_queue": "order-imports-step-18-staging-dlq" },
+					{ "queue": "order-imports-step-18-staging-dlq", "max_batch_size": 10, "max_retries": 0 },
+					{ "queue": "events-step-18-staging", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 4, "dead_letter_queue": "events-step-18-staging-dlq" },
+					{ "queue": "events-step-18-staging-dlq", "max_batch_size": 10, "max_retries": 0 }
+				]
+			},
+			"workflows": [{ "name": "learn-mcp-step-18-staging-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+			"ai": { "binding": "AI" },
+			// Own namespace ids, so a load test on staging never uses up
+			// production's rate-limit counters.
+			"ratelimits": [
+				{ "name": "MCP_RATE_LIMIT", "namespace_id": "1801", "simple": { "limit": 120, "period": 60 } },
+				{ "name": "AUTH_RATE_LIMIT", "namespace_id": "1802", "simple": { "limit": 20, "period": 60 } }
+			],
+			"vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-18-staging.maaz-mcp.workers.dev" }
+		},
+
+		// -------------------------------------------------------------------------
+		// PRODUCTION. The Worker keeps the plain step name (learn-mcp-step-18), so
+		// its URL is the one in NOTES.md and on the submission form.
+		//
+		// Custom domain: this account has no domain on Cloudflare, so production
+		// stays on workers.dev. With a domain on the account, add
+		//   "routes": [{ "pattern": "mcp.stockroom.example", "custom_domain": true }]
+		// here, change BETTER_AUTH_URL to it, and reconnect the clients (tokens are
+		// bound to `${BETTER_AUTH_URL}/mcp`).
+		// -------------------------------------------------------------------------
+		"production": {
+			"name": "learn-mcp-step-18",
+			// D1 holds auth data only. Its own database: Better Auth's signing key
+			// in `jwks` is encrypted with this environment's BETTER_AUTH_SECRET.
+			"d1_databases": [
+				{ "binding": "DB", "database_name": "learn-mcp-step-18-auth", "database_id": "f88b27d4-73fb-4d71-9604-249ed57ce3b9", "migrations_dir": "migrations" }
+			],
+			// Caching OFF on both (book lesson 19.9): a cached result does not know
+			// which company's app.tenant_id produced it.
+			"hyperdrive": [
+				// learn-mcp-step-18 → neondb on step-18 (copied from step-17), connector role
+				{ "binding": "HYPERDRIVE", "id": "459d88a35f354c3c9303d1ad4ca56e2f" },
+				// learn-mcp-step-18-enterprise → stockroom_enterprise on step-18
+				{ "binding": "HYPERDRIVE_ENTERPRISE", "id": "c8f3ab61ef8448bc87e8bcb58c212f4f" }
+			],
+			// Company settings cache; every key starts with org:<orgId>:.
+			"kv_namespaces": [{ "binding": "SETTINGS", "id": "817e2d9f5f1145138b838bb1cec98c78" }],
+			// Step 11: one UserState object per user, named org:<orgId>:user:<userId>.
+			"durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+			// Steps 12 and 15: imports and events, each with a dead-letter queue.
+			"queues": {
+				"producers": [
+					{ "binding": "ORDER_IMPORTS", "queue": "order-imports-step-18" },
+					{ "binding": "EVENTS", "queue": "events-step-18" }
+				],
+				"consumers": [
+					{ "queue": "order-imports-step-18", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 10, "dead_letter_queue": "order-imports-step-18-dlq" },
+					{ "queue": "order-imports-step-18-dlq", "max_batch_size": 10, "max_retries": 0 },
+					{ "queue": "events-step-18", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 4, "dead_letter_queue": "events-step-18-dlq" },
+					{ "queue": "events-step-18-dlq", "max_batch_size": 10, "max_retries": 0 }
+				]
+			},
+			// Step 13: the sales report Workflow. The name must be unique in the account.
+			"workflows": [{ "name": "learn-mcp-step-18-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+			"ai": { "binding": "AI" },
+			// Step 16: 120 MCP requests a minute per user, 20 sign-ins a minute per IP.
+			"ratelimits": [
+				{ "name": "MCP_RATE_LIMIT", "namespace_id": "1811", "simple": { "limit": 120, "period": 60 } },
+				{ "name": "AUTH_RATE_LIMIT", "namespace_id": "1812", "simple": { "limit": 20, "period": 60 } }
+			],
+			// Secrets, set per environment, never in this file:
+			//   npx wrangler secret put BETTER_AUTH_SECRET --env production
+			//   npx wrangler secret put CONFIRM_SECRET --env production
+			"vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-18.maaz-mcp.workers.dev" }
+		}
+	}
+}
