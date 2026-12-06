@@ -1,0 +1,20 @@
+{
+  // The widgets run in a browser iframe, not in the Worker, so they get their
+  // own settings: the DOM library and React's JSX. Vite builds them; this file
+  // is only for type-checking (`npm run typecheck`).
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["**/*.ts", "**/*.tsx", "css.d.ts"]
+}
