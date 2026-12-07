@@ -1,0 +1,30 @@
+{
+  "about": "Stockroom Inventory: does the model pick the right tool (and so the right screen) from our descriptions? 25 realistic requests from a stockroom worker (staff, member) and a manager (admin). `expected` is the tool the first call should use; `alsoAccepted` lists reasonable first steps. `args` are checked loosely (each named field present and, for text, containing the value). `widget` is the ui:// screen the chosen tool shows, or null. Run with `npm run evals`; record the manual pass in claude.ai, Claude Desktop and ChatGPT in evals/results.md.",
+  "cases": [
+    { "id": "stock-01", "persona": "staff", "prompt": "What's running low in the stockroom?", "expected": "show_stock", "args": { "lowOnly": true }, "widget": "ui://stockroom-inventory/stock-table.html", "alsoAccepted": ["open_reorder_form", "show_inventory_dashboard"] },
+    { "id": "stock-02", "persona": "staff", "prompt": "How much packing tape do we have?", "expected": "show_stock", "args": { "search": "tape" }, "widget": "ui://stockroom-inventory/stock-table.html", "alsoAccepted": ["get_product"] },
+    { "id": "stock-03", "persona": "staff", "prompt": "Show me everything we buy from Lahore Packaging and how much is left.", "expected": "show_stock", "args": { "supplier": "Lahore" }, "widget": "ui://stockroom-inventory/stock-table.html" },
+    { "id": "stock-04", "persona": "manager", "prompt": "List all our products with stock levels.", "expected": "show_stock", "widget": "ui://stockroom-inventory/stock-table.html" },
+    { "id": "product-01", "persona": "staff", "prompt": "When did we last receive large cartons, and why are they out?", "expected": "get_product", "args": { "product": "carton" }, "widget": null, "alsoAccepted": ["show_stock"] },
+    { "id": "product-02", "persona": "manager", "prompt": "Give me the full history of PK-TAPE-48.", "expected": "get_product", "args": { "product": "PK-TAPE-48" }, "widget": null },
+    { "id": "move-01", "persona": "staff", "prompt": "We just sold 6 boxes of PK-TAPE-48 to a walk-in customer. Record it.", "expected": "record_stock_movement", "args": { "sku": "PK-TAPE-48", "kind": "sale", "quantity": 6 }, "widget": null },
+    { "id": "move-02", "persona": "staff", "prompt": "The stock count shows 3 extra bubble wrap rolls (PL-BUBBLE). Adjust it.", "expected": "record_stock_movement", "args": { "sku": "PL-BUBBLE", "kind": "adjustment", "quantity": 3 }, "widget": null },
+    { "id": "move-03", "persona": "manager", "prompt": "2 cartons of PK-BOX-M got water damaged, write them off.", "expected": "record_stock_movement", "args": { "sku": "PK-BOX-M", "kind": "adjustment", "quantity": -2 }, "widget": null },
+    { "id": "supplier-01", "persona": "staff", "prompt": "Who are our suppliers and what are their payment terms?", "expected": "list_suppliers", "widget": null },
+    { "id": "supplier-02", "persona": "manager", "prompt": "What's Karachi Paper Mills' lead time?", "expected": "list_suppliers", "args": { "search": "Karachi" }, "widget": null },
+    { "id": "reorder-01", "persona": "staff", "prompt": "Let's reorder whatever is low.", "expected": "open_reorder_form", "widget": "ui://stockroom-inventory/reorder-form.html" },
+    { "id": "reorder-02", "persona": "manager", "prompt": "What should I order from Lahore Packaging this week?", "expected": "open_reorder_form", "args": { "supplier": "Lahore" }, "widget": "ui://stockroom-inventory/reorder-form.html" },
+    { "id": "draft-01", "persona": "staff", "prompt": "Start a purchase order for Sialkot Plastics with 30 PL-STRETCH.", "expected": "add_to_po_draft", "args": { "supplier": "Sialkot" }, "widget": null, "alsoAccepted": ["create_purchase_order"] },
+    { "id": "draft-02", "persona": "staff", "prompt": "What's in my purchase order draft so far?", "expected": "view_po_draft", "widget": null },
+    { "id": "po-01", "persona": "staff", "prompt": "Order 60 boxes of PK-TAPE-48 and 50 PK-BOX-M from Lahore Packaging.", "expected": "create_purchase_order", "args": { "supplier": "Lahore Packaging" }, "widget": null, "alsoAccepted": ["add_to_po_draft"] },
+    { "id": "po-02", "persona": "manager", "prompt": "Which purchase orders are waiting for my approval?", "expected": "list_purchase_orders", "args": { "status": "pending_approval" }, "widget": null, "alsoAccepted": ["show_inventory_dashboard"] },
+    { "id": "po-03", "persona": "manager", "prompt": "Show me PO-1002.", "expected": "show_purchase_order", "args": { "poRef": "PO-1002" }, "widget": "ui://stockroom-inventory/po-card.html" },
+    { "id": "po-04", "persona": "manager", "prompt": "Approve PO-1002.", "expected": "approve_purchase_order", "args": { "poRef": "PO-1002" }, "widget": null, "alsoAccepted": ["show_purchase_order"] },
+    { "id": "po-05", "persona": "manager", "prompt": "Cancel PO-1002, the supplier can't deliver.", "expected": "cancel_purchase_order", "args": { "poRef": "PO-1002" }, "widget": null, "alsoAccepted": ["show_purchase_order"] },
+    { "id": "po-06", "persona": "staff", "prompt": "The Karachi Paper Mills delivery for PO-1001 just arrived.", "expected": "receive_purchase_order", "args": { "poRef": "PO-1001" }, "widget": null, "alsoAccepted": ["show_purchase_order"] },
+    { "id": "dash-01", "persona": "manager", "prompt": "How is the stockroom doing this week?", "expected": "show_inventory_dashboard", "widget": "ui://stockroom-inventory/inventory-dashboard.html" },
+    { "id": "dash-02", "persona": "manager", "prompt": "What needs my attention today?", "expected": "show_inventory_dashboard", "widget": "ui://stockroom-inventory/inventory-dashboard.html", "alsoAccepted": ["list_purchase_orders"] },
+    { "id": "admin-01", "persona": "manager", "prompt": "Auto-approve purchase orders up to 20,000 rupees.", "expected": "update_company_settings", "args": { "autoApproveLimit": 20000 }, "widget": null },
+    { "id": "plan-01", "persona": "manager", "prompt": "What plan are we on and how many units are left?", "expected": "get_my_plan", "widget": "ui://stockroom-inventory/plan-usage.html" }
+  ]
+}

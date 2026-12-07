@@ -1,0 +1,118 @@
+# Stockroom Inventory (step 21): test, then staging, then production after a person approves.
+#
+#   push ──► test ──► (main only) deploy-staging ──► [approval] ──► deploy-production (smoke, rollback on failure)
+#
+# SECRETS (Settings > Secrets and variables > Actions). Nothing here is printed,
+# and no Neon OWNER string ever goes to CI: migrations are run by hand first
+# (`npm run migrate:staging`, `npm run migrate:prod`, see NOTES.md "Release checklist").
+#   INVENTORY_CI_HYPERDRIVE   dev branch, connector role (WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE)
+#   CLOUDFLARE_API_TOKEN      "Edit Cloudflare Workers" + D1 edit, this account only
+#   CLOUDFLARE_ACCOUNT_ID
+#   INVENTORY_EVAL_USER_EMAIL / INVENTORY_EVAL_USER_PASSWORD  optional: the production eval user, for the smoke test
+
+name: step-21 release
+
+on:
+  push:
+    paths:
+      - "step-21-capstone-mcp-app/**"
+      - ".github/workflows/step-21-release.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: step-21-release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: step-21-capstone-mcp-app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - name: Type-check
+        run: |
+          cp .dev.vars.example .dev.vars
+          npm run build:widgets
+          npm run typecheck
+          rm .dev.vars
+      - name: Environment config (staging and production share nothing)
+        run: npm run test:ci
+      - name: Check the database secret is set
+        id: secrets
+        env:
+          A: ${{ secrets.INVENTORY_CI_HYPERDRIVE }}
+        run: |
+          if [ -z "$A" ]; then echo "INVENTORY_CI_HYPERDRIVE not set; skipping the database tests."; echo "ready=false" >> "$GITHUB_OUTPUT"; else echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Cross-tenant, security and billing suites (Workers runtime, Neon dev branch)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: ${{ secrets.INVENTORY_CI_HYPERDRIVE }}
+        run: npx vitest run --project worker
+
+  deploy-staging:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: staging
+      url: https://learn-mcp-step-21-staging.maaz-mcp.workers.dev/mcp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - run: npm run d1:migrate:staging
+      - run: npm run deploy:staging -- --message "CI ${GITHUB_SHA::7}"
+      - name: Staging answers with the OAuth challenge
+        run: test "$(curl -s -o /dev/null -w '%{http_code}' -X POST https://learn-mcp-step-21-staging.maaz-mcp.workers.dev/mcp)" = "401"
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Settings > Environments > production > Required reviewers: a person approves every release.
+    environment:
+      name: production
+      url: https://learn-mcp-step-21.maaz-mcp.workers.dev/mcp
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: step-21-capstone-mcp-app/package-lock.json
+      - run: npm ci
+      - run: npm run d1:migrate:production
+      - run: npm run deploy:production -- --message "CI ${GITHUB_SHA::7}"
+      - name: Smoke test, and roll back by itself if it fails
+        env:
+          EVAL_SERVER_URL: https://learn-mcp-step-21.maaz-mcp.workers.dev
+          EVAL_USER_EMAIL: ${{ secrets.INVENTORY_EVAL_USER_EMAIL }}
+          EVAL_USER_PASSWORD: ${{ secrets.INVENTORY_EVAL_USER_PASSWORD }}
+        run: |
+          if [ -z "$EVAL_USER_EMAIL" ]; then
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$EVAL_SERVER_URL/mcp")
+            [ "$code" = "401" ] || { npx wrangler rollback --env production --message "smoke failed" -y; exit 1; }
+          else
+            npm run smoke || { npx wrangler rollback --env production --message "smoke failed" -y; exit 1; }
+          fi

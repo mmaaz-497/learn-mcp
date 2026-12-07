@@ -1,0 +1,112 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Stockroom Inventory: THREE environments in one file.
+	//
+	//   (top level)     dev: `npm run dev` and the tests, on this machine only.
+	//   env.staging     learn-mcp-step-21-staging: every release goes here first.
+	//   env.production  learn-mcp-step-21: what Stockroom's customers connect to.
+	//
+	// Staging and production share NOTHING that holds data: their own D1, KV,
+	// Hyperdrive (to their own Neon branch) and rate-limit namespaces.
+	// tests/release/environments.test.ts checks this on every push.
+	//
+	// The top level uses "local-dev-only" ids on purpose: a bare `wrangler deploy`
+	// with no --env fails, so only the npm deploy scripts reach real data.
+	"name": "learn-mcp-step-21-dev",
+	"main": "src/index.ts",
+	// The day this step was created (2026-12-07) would be the rule, but the
+	// workerd binary pinned with wrangler 4.169.0 supports dates only up to
+	// 2026-12-04, and the tests refuse to start with a newer one. No
+	// nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+	"compatibility_date": "2026-12-04",
+	// Workers Logs and traces, every request sampled. Inherited by both environments.
+	"observability": {
+		"enabled": true,
+		"logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true },
+		"traces": { "enabled": true, "head_sampling_rate": 1 }
+	},
+	// Durable Object migrations are top-level only and apply to every environment.
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState", "UsageMeter"] }],
+
+	// ---------------------------------------------------------------------------
+	// dev (local only)
+	// ---------------------------------------------------------------------------
+	"d1_databases": [
+		{ "binding": "DB", "database_name": "learn-mcp-step-21-dev-auth", "database_id": "local-dev-only", "migrations_dir": "migrations" }
+	],
+	// Locally Hyperdrive is replaced by WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+	// in .dev.vars (the Neon `dev` branch, connector role).
+	"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "local-dev-only" }],
+	"kv_namespaces": [{ "binding": "SETTINGS", "id": "local-dev-only" }],
+	"durable_objects": {
+		"bindings": [
+			{ "name": "USER_STATE", "class_name": "UserState" },
+			{ "name": "USAGE_METER", "class_name": "UsageMeter" }
+		]
+	},
+	"ratelimits": [
+		{ "name": "MCP_RATE_LIMIT", "namespace_id": "2191", "simple": { "limit": 120, "period": 60 } },
+		{ "name": "AUTH_RATE_LIMIT", "namespace_id": "2192", "simple": { "limit": 20, "period": 60 } }
+	],
+	"vars": { "BETTER_AUTH_URL": "http://localhost:8787" },
+
+	"env": {
+		// -------------------------------------------------------------------------
+		// STAGING: the Neon `staging` branch, its own auth database and cache.
+		// Deployed and smoke-tested before every production release.
+		// -------------------------------------------------------------------------
+		"staging": {
+			"name": "learn-mcp-step-21-staging",
+			"d1_databases": [
+				{ "binding": "DB", "database_name": "learn-mcp-step-21-staging-auth", "database_id": "2e9ef3f6-689d-4e7a-aad2-0af16504adfb", "migrations_dir": "migrations" }
+			],
+			// learn-mcp-step-21-staging -> neondb on the `staging` branch, connector role, caching off
+			"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "dc928a573ef74d2aaf7c3207f691b6bf" }],
+			"kv_namespaces": [{ "binding": "SETTINGS", "id": "d0ae0d21497044549c17a97fc4e5aaa6" }],
+			"durable_objects": {
+				"bindings": [
+					{ "name": "USER_STATE", "class_name": "UserState" },
+					{ "name": "USAGE_METER", "class_name": "UsageMeter" }
+				]
+			},
+			"ratelimits": [
+				{ "name": "MCP_RATE_LIMIT", "namespace_id": "2121", "simple": { "limit": 120, "period": 60 } },
+				{ "name": "AUTH_RATE_LIMIT", "namespace_id": "2122", "simple": { "limit": 20, "period": 60 } }
+			],
+			// Secrets: BETTER_AUTH_SECRET and CONFIRM_SECRET (own values). No Stripe
+			// key: billing shows "not set up" on staging, which is safe.
+			"vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-21-staging.maaz-mcp.workers.dev" }
+		},
+
+		// -------------------------------------------------------------------------
+		// PRODUCTION: the Neon `main` branch. Its URL is the one in NOTES.md and
+		// on the submission form. With a domain on the account, add a custom
+		// domain route here and change BETTER_AUTH_URL to it (tokens are bound
+		// to `${BETTER_AUTH_URL}/mcp`, so clients reconnect).
+		// -------------------------------------------------------------------------
+		"production": {
+			"name": "learn-mcp-step-21",
+			"d1_databases": [
+				{ "binding": "DB", "database_name": "learn-mcp-step-21-auth", "database_id": "4bf5c29b-7743-4bc3-8b7a-14b8907e842e", "migrations_dir": "migrations" }
+			],
+			// learn-mcp-step-21 -> neondb on the `main` branch, connector role, caching off
+			// (a cached result does not know which company's app.tenant_id produced it).
+			"hyperdrive": [{ "binding": "HYPERDRIVE", "id": "2f8cedb9f14f453882efbfab178941ef" }],
+			// Company settings cache; every key starts with org:<orgId>:.
+			"kv_namespaces": [{ "binding": "SETTINGS", "id": "d5e8476cb938445d8e08f4fcd5ef9c65" }],
+			"durable_objects": {
+				"bindings": [
+					{ "name": "USER_STATE", "class_name": "UserState" },
+					{ "name": "USAGE_METER", "class_name": "UsageMeter" }
+				]
+			},
+			"ratelimits": [
+				{ "name": "MCP_RATE_LIMIT", "namespace_id": "2111", "simple": { "limit": 120, "period": 60 } },
+				{ "name": "AUTH_RATE_LIMIT", "namespace_id": "2112", "simple": { "limit": 20, "period": 60 } }
+			],
+			// Secrets, never in this file: BETTER_AUTH_SECRET, CONFIRM_SECRET, and
+			// STRIPE_SECRET_KEY (sk_test_ only) + STRIPE_WEBHOOK_SECRET from `npm run stripe:setup`.
+			"vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-21.maaz-mcp.workers.dev" }
+		}
+	}
+}

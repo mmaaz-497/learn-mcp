@@ -1,0 +1,43 @@
+# Copy this file to .dev.vars for local development. Never commit .dev.vars.
+
+# The local origin of `npm run dev`. Overrides the deployed URL in wrangler.jsonc.
+BETTER_AUTH_URL=http://localhost:8787
+
+# Signs Better Auth's cookies and OAuth queries. Each environment needs its OWN
+# value (its D1 holds a signing key encrypted with it). Make one with:
+#   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+# Staging / production: npx wrangler secret put BETTER_AUTH_SECRET --env <staging|production>
+BETTER_AUTH_SECRET=replace-with-a-long-random-string
+
+# The HMAC key that seals confirmations (src/confirm.ts). At least 32 characters.
+# Staging / production: npx wrangler secret put CONFIRM_SECRET --env <staging|production>
+CONFIRM_SECRET=replace-with-another-long-random-string
+
+# --- Neon project stockroom-inventory, as the OWNER role (migrations, create:role) ---
+# Three branches: dev (local work and tests), staging (made from main), main (production).
+# Use the DIRECT (non-pooled) connection strings.
+DATABASE_URL=postgresql://neondb_owner:password@ep-dev-branch.region.aws.neon.tech/neondb?sslmode=require
+DATABASE_URL_STAGING=postgresql://neondb_owner:password@ep-staging-branch.region.aws.neon.tech/neondb?sslmode=require
+DATABASE_URL_PROD=postgresql://neondb_owner:password@ep-main-branch.region.aws.neon.tech/neondb?sslmode=require
+
+# --- Written by `npm run create:role` (and `-- staging`, `-- prod`); never paste these by hand ---
+# CONNECTOR_PASSWORD                                        the connector role's password, shared by the branches
+# WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE    dev branch, stands in for Hyperdrive in `wrangler dev` and the tests
+# CONNECTOR_URL_STAGING                                     for `wrangler hyperdrive create learn-mcp-step-21-staging`
+# CONNECTOR_URL_PROD                                        for `wrangler hyperdrive create learn-mcp-step-21`
+
+# The automated eval (npm run evals): an OpenAI API key. Each full run costs a little.
+OPENAI_API_KEY=PASTE-your-openai-api-key
+# EVAL_SERVER_URL=https://learn-mcp-step-21.<your-subdomain>.workers.dev
+# EVAL_MIN_PASS_RATE=0.9
+# Written by the first `npm run evals`: the eval user's sign-in.
+# EVAL_USER_EMAIL=
+# EVAL_USER_PASSWORD=
+
+# Stripe, TEST MODE ONLY (Developers > API keys, with "Test mode" on).
+# `npm run stripe:setup` puts it and the webhook's signing secret into production.
+# A live key (sk_live_) is refused.
+STRIPE_SECRET_KEY=sk_test_replace-me
+
+# Set in production by npm run stripe:setup; locally only a placeholder (the tests use their own value).
+STRIPE_WEBHOOK_SECRET=whsec_local_placeholder
