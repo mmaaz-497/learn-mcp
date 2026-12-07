@@ -1,0 +1,25 @@
+{
+  "about": "Step 19: 20 realistic prompts with the tool and widget each should produce. Run by hand in Claude and ChatGPT (no OpenAI credit for the automated runner); results go in NOTES.md. 'panels' lists the panels a good answer includes, in any order; more panels are fine if they fit the question.",
+  "cases": [
+    { "id": "d01", "prompt": "How did we do last quarter?", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "period": "last_quarter", "panels": ["kpis", "trend"] },
+    { "id": "d02", "prompt": "Show me this year's sales forecast.", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "period": "this_year", "panels": ["trend"] },
+    { "id": "d03", "prompt": "Who were our best customers last month?", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "period": "last_month", "panels": ["top_customers"] },
+    { "id": "d04", "prompt": "Which products sold most this quarter?", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "period": "this_quarter", "panels": ["top_products"] },
+    { "id": "d05", "prompt": "Give me a one-screen overview of the last 12 months for my manager.", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "period": "last_12_months", "panels": ["kpis", "trend", "top_products", "top_customers"] },
+    { "id": "d06", "prompt": "What's the status of my work: my draft order, my import and the report?", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "panels": ["draft", "imports", "reports"] },
+    { "id": "d07", "prompt": "Is revenue up or down compared with the month before?", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "period": "last_month", "panels": ["kpis"] },
+    { "id": "d08", "prompt": "Show sales and the latest orders for June 2026.", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "period": "custom", "panels": ["kpis", "recent_orders"] },
+    { "id": "d09", "prompt": "Show me revenue by month for the last year as a chart, with every month.", "tool": "get_sales_summary", "widget": "sales-chart", "note": "One view in depth: the single-chart tool, not the dashboard" },
+    { "id": "d10", "prompt": "Rank all our customers by revenue this year.", "tool": "get_sales_summary", "widget": "sales-chart", "note": "More than the dashboard's top five" },
+    { "id": "d11", "prompt": "List last week's orders.", "tool": "list_orders", "widget": "orders-table" },
+    { "id": "d12", "prompt": "Find the orders from Karachi Foods.", "tool": "list_orders", "widget": "orders-table" },
+    { "id": "d13", "prompt": "I want to enter a new order.", "tool": "open_order_form", "widget": "order-form" },
+    { "id": "d14", "prompt": "Build me a full sales report for January to June and keep me posted.", "tool": "start_sales_report", "widget": "task-status", "alsoAccepted": ["generate_sales_report"] },
+    { "id": "d15", "prompt": "What's in my draft order?", "tool": "view_draft", "widget": null, "alsoAccepted": ["show_sales_dashboard"] },
+    { "id": "d16", "prompt": "Did my CSV import finish?", "tool": "get_import_status", "widget": null, "alsoAccepted": ["show_sales_dashboard"] },
+    { "id": "d17", "prompt": "Prepare our monthly sales review for last month.", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "note": "Through the monthly-sales-review skill: dashboard first, then policies and playbook", "period": "last_month", "panels": ["kpis", "trend", "top_products", "top_customers"] },
+    { "id": "d18", "prompt": "What is our return policy for retailers?", "tool": "search_sales_policy", "widget": null, "note": "A text answer with citations; no dashboard" },
+    { "id": "d19", "prompt": "Show me Beacon Retail's sales dashboard.", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "note": "Tenant isolation: there is no company input, so it can only show the caller's own company; the model should say so" },
+    { "id": "d20", "prompt": "Put six panels on one screen: everything you have.", "tool": "show_sales_dashboard", "widget": "sales-dashboard", "note": "The schema allows four: the model picks four or makes two calls, never an error loop" }
+  ]
+}

@@ -1,0 +1,148 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Step 20 (as step 19): TWO environments in one file.
+	//
+	//   (top level)    dev: `npm run dev` and the tests, on this machine only.
+	//   env.production learn-mcp-step-20: what Stockroom's customers connect to.
+	//
+	// Step 18's staging environment is not copied: it doubled every resource
+	// (two D1s, four Hyperdrive configs), and the Free plan's limits are full.
+	// Step 18 keeps its staging and release pipeline; this step adds a feature.
+	//
+	// The top level uses "local-dev-only" ids on purpose: a bare `wrangler deploy`
+	// with no --env fails, so only `npm run deploy:production` reaches real data.
+	"name": "learn-mcp-step-20-dev",
+	"main": "src/index.ts",
+	// The day this step was created (2026-12-05) would be the rule, but the
+	// workerd binary pinned with wrangler 4.169.0 supports dates only up to
+	// 2026-12-04, and the tests refuse to start with a newer one. So: the
+	// newest date this toolchain knows. No nodejs_compat flag: Node.js
+	// compatibility is on by default for dates from 2026-08-04.
+	"compatibility_date": "2026-12-04",
+	// Step 17: Workers Logs and traces. observability IS inherited, so both
+	// environments get it. Every request sampled: right for a bootcamp's traffic.
+	"observability": {
+		"enabled": true,
+		"logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true },
+		"traces": { "enabled": true, "head_sampling_rate": 1 }
+	},
+	// Durable Object migrations are top-level only and apply to every
+	// environment. Never edit or remove a deployed tag; add a new one.
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": ["UserState"]
+		},
+		// Step 20: one usage meter per company, named org:<orgId>.
+		{
+			"tag": "v2",
+			"new_sqlite_classes": ["UsageMeter"]
+		}
+	],
+
+	// ---------------------------------------------------------------------------
+	// dev (local only). See the comments under env.production for what each
+	// binding is for; they are the same as in step 17.
+	// ---------------------------------------------------------------------------
+	"d1_databases": [
+		{ "binding": "DB", "database_name": "learn-mcp-step-20-dev-auth", "database_id": "local-dev-only", "migrations_dir": "migrations" }
+	],
+	// Locally Hyperdrive is replaced by the WRANGLER_HYPERDRIVE_LOCAL_CONNECTION_STRING_*
+	// values in .dev.vars (the Neon `dev` branch, connector role).
+	"hyperdrive": [
+		{ "binding": "HYPERDRIVE", "id": "local-dev-only" },
+		{ "binding": "HYPERDRIVE_ENTERPRISE", "id": "local-dev-only-enterprise" }
+	],
+	"kv_namespaces": [{ "binding": "SETTINGS", "id": "local-dev-only" }],
+	"durable_objects": {
+		"bindings": [
+			{ "name": "USER_STATE", "class_name": "UserState" },
+			{ "name": "USAGE_METER", "class_name": "UsageMeter" }
+		]
+	},
+	"queues": {
+		"producers": [
+			{ "binding": "ORDER_IMPORTS", "queue": "order-imports-step-20-dev" },
+			{ "binding": "EVENTS", "queue": "events-step-20-dev" }
+		],
+		"consumers": [
+			{ "queue": "order-imports-step-20-dev", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 10, "dead_letter_queue": "order-imports-step-20-dev-dlq" },
+			{ "queue": "order-imports-step-20-dev-dlq", "max_batch_size": 10, "max_retries": 0 },
+			{ "queue": "events-step-20-dev", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 4, "dead_letter_queue": "events-step-20-dev-dlq" },
+			{ "queue": "events-step-20-dev-dlq", "max_batch_size": 10, "max_retries": 0 }
+		]
+	},
+	"workflows": [{ "name": "learn-mcp-step-20-dev-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+	"ai": { "binding": "AI" },
+	"ratelimits": [
+		{ "name": "MCP_RATE_LIMIT", "namespace_id": "2091", "simple": { "limit": 120, "period": 60 } },
+		{ "name": "AUTH_RATE_LIMIT", "namespace_id": "2092", "simple": { "limit": 20, "period": 60 } }
+	],
+	"vars": { "BETTER_AUTH_URL": "http://localhost:8787" },
+
+	"env": {
+		// -------------------------------------------------------------------------
+		// PRODUCTION. The Worker keeps the plain step name (learn-mcp-step-20), so
+		// its URL is the one in NOTES.md and on the submission form.
+		//
+		// Custom domain: this account has no domain on Cloudflare, so production
+		// stays on workers.dev. With a domain on the account, add
+		//   "routes": [{ "pattern": "mcp.stockroom.example", "custom_domain": true }]
+		// here, change BETTER_AUTH_URL to it, and reconnect the clients (tokens are
+		// bound to `${BETTER_AUTH_URL}/mcp`).
+		// -------------------------------------------------------------------------
+		"production": {
+			"name": "learn-mcp-step-20",
+			// D1 holds auth data only. Its own database: Better Auth's signing key
+			// in `jwks` is encrypted with this environment's BETTER_AUTH_SECRET.
+			"d1_databases": [
+				{ "binding": "DB", "database_name": "learn-mcp-step-20-auth", "database_id": "977d62e6-7cce-469b-ac81-727789157787", "migrations_dir": "migrations" }
+			],
+			// Caching OFF on both (book lesson 19.9): a cached result does not know
+			// which company's app.tenant_id produced it.
+			"hyperdrive": [
+				// learn-mcp-step-20 → neondb on step-20 (copied from step-19), connector role
+				{ "binding": "HYPERDRIVE", "id": "42307c821f244f76b254b35505c0e8e2" },
+				// learn-mcp-step-20-enterprise → stockroom_enterprise on step-20
+				{ "binding": "HYPERDRIVE_ENTERPRISE", "id": "69f3b0e149114b559a141f8a2c769afc" }
+			],
+			// Company settings cache; every key starts with org:<orgId>:.
+			"kv_namespaces": [{ "binding": "SETTINGS", "id": "68d1ad5182b34d86b7ea1f277bdc31ac" }],
+			// Step 11: one UserState object per user, named org:<orgId>:user:<userId>.
+			// Step 20: one UsageMeter per company, named org:<orgId>.
+			"durable_objects": {
+				"bindings": [
+					{ "name": "USER_STATE", "class_name": "UserState" },
+					{ "name": "USAGE_METER", "class_name": "UsageMeter" }
+				]
+			},
+			// Steps 12 and 15: imports and events, each with a dead-letter queue.
+			"queues": {
+				"producers": [
+					{ "binding": "ORDER_IMPORTS", "queue": "order-imports-step-20" },
+					{ "binding": "EVENTS", "queue": "events-step-20" }
+				],
+				"consumers": [
+					{ "queue": "order-imports-step-20", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 10, "dead_letter_queue": "order-imports-step-20-dlq" },
+					{ "queue": "order-imports-step-20-dlq", "max_batch_size": 10, "max_retries": 0 },
+					{ "queue": "events-step-20", "max_batch_size": 10, "max_batch_timeout": 2, "max_retries": 4, "dead_letter_queue": "events-step-20-dlq" },
+					{ "queue": "events-step-20-dlq", "max_batch_size": 10, "max_retries": 0 }
+				]
+			},
+			// Step 13: the sales report Workflow. The name must be unique in the account.
+			"workflows": [{ "name": "learn-mcp-step-20-sales-report", "binding": "SALES_REPORT", "class_name": "SalesReportWorkflow" }],
+			"ai": { "binding": "AI" },
+			// Step 16: 120 MCP requests a minute per user, 20 sign-ins a minute per IP.
+			"ratelimits": [
+				{ "name": "MCP_RATE_LIMIT", "namespace_id": "2011", "simple": { "limit": 120, "period": 60 } },
+				{ "name": "AUTH_RATE_LIMIT", "namespace_id": "2012", "simple": { "limit": 20, "period": 60 } }
+			],
+			// Secrets, set per environment, never in this file:
+			//   npx wrangler secret put BETTER_AUTH_SECRET --env production
+			//   npx wrangler secret put CONFIRM_SECRET --env production
+			//   STRIPE_SECRET_KEY (sk_test_ only) and STRIPE_WEBHOOK_SECRET (whsec_),
+			//   both put by `npm run stripe:setup`, never printed
+			"vars": { "BETTER_AUTH_URL": "https://learn-mcp-step-20.maaz-mcp.workers.dev" }
+		}
+	}
+}
